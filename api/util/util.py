@@ -223,6 +223,9 @@ def predict_price_linear_regression(
 
 def create_stock_close_linear_regression_model(df, use_values_reshape: bool = False):
 
+    # Drop rows where 'Close' contains NaN
+    df = df.dropna(subset=["Close"])
+
     if use_values_reshape:
         x = df.index
         y = df["Close"].values.reshape(-1, 1)
