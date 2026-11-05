@@ -217,8 +217,8 @@ def predict_price_linear_regression(
         return (prediction_result,)
 
     except Exception as e:
-        logging.error(e)
-        return 0
+        logging.error("An error occurred: %s", e, exc_info=True)
+        return (0,)
 
 
 def create_stock_close_linear_regression_model(df, use_values_reshape: bool = False):
