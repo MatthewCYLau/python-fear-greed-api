@@ -424,6 +424,7 @@ def handle_pubsub_subscription_push():
             start_time = time.perf_counter()
             data = yf.Ticker(stock_symbol)
             df = data.history(period="1mo")
+            df = df.dropna(subset=["Close"])
             stock_info = data.info
             current_price = stock_info["currentPrice"]
             EPS = stock_info["trailingEps"]
