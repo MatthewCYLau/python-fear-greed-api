@@ -4,7 +4,7 @@ A Python Flask API which returns data from Fear and Greed scraper
 
 ![cicd cloud run workflow](https://github.com/MatthewCYLau/python-fear-greed-api/actions/workflows/cicd-cloud-run.yaml/badge.svg)
 
-API URL here: [`https://python-fear-greed-api-3i2mtbjusq-ew.a.run.app/`](https://python-fear-greed-api-3i2mtbjusq-ew.a.run.app/)
+API URL here: [`https://python-fear-greed-api-620656388728.asia-east2.run.app/`](https://python-fear-greed-api-620656388728.asia-east2.run.app/)
 
 The list of repositories are as follow:
 
