@@ -2,9 +2,10 @@ import asyncio
 from collections import deque
 from datetime import datetime
 from itertools import chain, repeat
+import os
 import statistics
 import traceback
-from flask import Blueprint, jsonify, make_response, request
+from flask import Blueprint, abort, jsonify, make_response, request
 import httpx
 from matplotlib.dates import relativedelta
 import numpy as np
@@ -23,7 +24,9 @@ import matplotlib
 import matplotlib.pyplot as plt
 import math
 import multiprocessing
+from google.auth.transport import requests as google_auth_requests
 from google.cloud import pubsub_v1
+from google.oauth2 import id_token
 from api.auth.auth import auth_required
 from api.common.constants import (
     ANALYSIS_JOB_CREATION_DAILY_LIMIT,
@@ -66,6 +69,34 @@ from sklearn.linear_model import LinearRegression
 matplotlib.use("agg")
 
 bp = Blueprint("analysis", __name__)
+PUBSUB_PUSH_SERVICE_ACCOUNT = (
+    "python-api-pubsub-invoker@open-source-apps-001.iam.gserviceaccount.com"
+)
+
+
+def _verify_pubsub_push_request():
+    audience = os.environ.get("PUBSUB_PUSH_AUDIENCE")
+    if not audience:
+        logging.error("PUBSUB_PUSH_AUDIENCE is not configured")
+        abort(500)
+
+    scheme, separator, token = request.headers.get("Authorization", "").partition(" ")
+    if scheme.lower() != "bearer" or not separator or not token:
+        abort(401)
+
+    try:
+        claims = id_token.verify_oauth2_token(
+            token, google_auth_requests.Request(), audience
+        )
+    except ValueError:
+        logging.warning("Invalid Pub/Sub push OIDC token")
+        abort(401)
+
+    if (
+        claims.get("email") != PUBSUB_PUSH_SERVICE_ACCOUNT
+        or claims.get("email_verified") is not True
+    ):
+        abort(403)
 
 
 @bp.route("/analysis", methods=(["GET"]))
@@ -387,6 +418,8 @@ def get_analysis_jobs_by_id(_, analysis_job_id):
 
 @bp.route("/subscription-push", methods=(["POST"]))
 def handle_pubsub_subscription_push():
+    _verify_pubsub_push_request()
+
     envelope = request.get_json()
     if not envelope:
         msg = "no Pub/Sub message received"
