@@ -54,6 +54,14 @@ def is_allowed_file(filename: str):
     return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
 
 
+def get_file_size(file) -> int:
+    position = file.tell()
+    file.seek(0, os.SEEK_END)
+    size = file.tell()
+    file.seek(position)
+    return size
+
+
 def validate_date_string(date_text):
     try:
         if date_text != datetime.strptime(date_text, DATETIME_FORMATE_CODE).strftime(

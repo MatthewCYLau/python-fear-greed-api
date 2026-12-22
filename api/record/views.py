@@ -10,6 +10,7 @@ from api.common.constants import (
     ASSETS_PLOTS_BUCKET_NAME,
     BIGQUERY_DATASET_ID,
     BIGQUERY_TABLE_ID,
+    MAX_REQUEST_FILE_SIZE,
 )
 from api.db.setup import db
 from api.util.util import (
@@ -19,6 +20,7 @@ from api.util.util import (
     generate_df_from_csv,
     generate_figure_blob_filename,
     validate_date_string_for_pandas_df,
+    get_file_size,
 )
 from api.util.cloud_storage_connector import CloudStorageConnector
 from api.exception.models import BadRequestException
@@ -191,6 +193,10 @@ def upload_records_csv(_):
 
     if not file or not is_allowed_file(file.filename):
         raise BadRequestException("Please upload a CSV file", status_code=400)
+    if get_file_size(file) > MAX_REQUEST_FILE_SIZE:
+        raise BadRequestException(
+            "Uploaded file exceeds the 10 MB size limit", status_code=413
+        )
 
     try:
         df = pd.read_csv(

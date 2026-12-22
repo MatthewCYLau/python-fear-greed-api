@@ -8,6 +8,7 @@ from api.common.constants import PANDAS_DF_DATE_FORMATE_CODE
 from api.util.cloud_storage_connector import CloudStorageConnector
 from api.util.util import (
     generate_dividend_yield_df,
+    get_file_size,
     return_dupliucated_items_in_list,
     is_valid_sector,
     validate_date_string,
@@ -90,6 +91,16 @@ def test_generate_stock_fair_value_value_error():
 def test_is_allowed_filename():
     assert is_allowed_file("foo.csv")
     assert not is_allowed_file("foo.txt")
+
+
+def test_get_file_size():
+    from io import BytesIO
+
+    file = BytesIO(b"test")
+    file.seek(2)
+
+    assert get_file_size(file) == 4
+    assert file.tell() == 2
 
 
 def test_value_is_true():

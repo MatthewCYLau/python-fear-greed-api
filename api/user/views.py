@@ -8,10 +8,15 @@ from api.common.constants import (
     ASSETS_PLOTS_BUCKET_NAME,
     ASSETS_UPLOADS_BUCKET_NAME,
     GCP_PROJECT_ID,
+    MAX_REQUEST_FILE_SIZE,
 )
 from api.db.setup import db
 from api.util.cloud_storage_connector import CloudStorageConnector
-from api.util.util import generate_figure_blob_filename, generate_response
+from api.util.util import (
+    generate_figure_blob_filename,
+    generate_response,
+    get_file_size,
+)
 from api.auth.auth import auth_required, validate_google_oauth_token
 from api.exception.models import UnauthorizedException, BadRequestException
 import os
@@ -151,10 +156,17 @@ def update_user_by_id(current_user, user_id):
 
 @bp.route("/upload-file", methods=(["POST"]))
 def upload_image():
+    file = request.files.get("file")
+    if not file:
+        raise BadRequestException("Please upload a file", status_code=400)
+    if get_file_size(file) > MAX_REQUEST_FILE_SIZE:
+        raise BadRequestException(
+            "Uploaded file exceeds the 10 MB size limit", status_code=413
+        )
+
     try:
         storage_client = storage.Client(project=GCP_PROJECT_ID)
         bucket = storage_client.get_bucket(ASSETS_UPLOADS_BUCKET_NAME)
-        file = request.files["file"]
         GB = pytz.timezone("Europe/London")
         timestamp = datetime.now(timezone.utc).astimezone(GB).timestamp()
         blob = bucket.blob(f"{timestamp}_{file.filename}")

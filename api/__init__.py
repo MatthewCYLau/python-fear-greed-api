@@ -13,6 +13,7 @@ import atexit
 load_dotenv("config/.env")
 
 from flask import Flask, jsonify  # noqa: E402
+from werkzeug.exceptions import RequestEntityTooLarge  # noqa: E402
 from flask_cors import CORS  # noqa: E402
 from .db.setup import db_connect  # noqa: E402
 from api.user import views as user  # noqa: E402
@@ -34,9 +35,11 @@ from api.exception.models import (  # noqa: E402
     UnauthorizedException,
     BadRequestException,
 )
+from api.common.constants import MAX_REQUEST_FILE_SIZE  # noqa: E402
 
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = MAX_REQUEST_FILE_SIZE
 limiter.init_app(app)
 
 
@@ -68,6 +71,11 @@ logging.basicConfig(level=logging.INFO)
 @app.errorhandler(BadRequestException)
 def handle_unauthorized_exception(e):
     return e.generate_exception_response()
+
+
+@app.errorhandler(RequestEntityTooLarge)
+def handle_request_too_large(_):
+    return jsonify({"errors": [{"message": "Uploaded file exceeds the 10 MB size limit"}]}), 413
 
 
 if os.environ.get("MONGO_DB_CONNECTION_STRING"):
