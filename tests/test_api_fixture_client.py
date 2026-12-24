@@ -224,6 +224,44 @@ def test_get_analysis_jobs_authorized(test_client, generate_auth_token):
     assert get_analysis_jobs_response.status_code == 200
 
 
+def test_get_analysis_job_by_id_uses_cache(
+    test_client, generate_auth_token, monkeypatch
+):
+    from bson import ObjectId
+    import api.analysis.views as analysis_views
+
+    analysis_job_id = str(ObjectId())
+    analysis_job = {"_id": ObjectId(analysis_job_id), "stock_symbol": "TSLA"}
+
+    class FakeCollection:
+        find_one_calls = 0
+
+        def find_one(self, _query):
+            self.find_one_calls += 1
+            return analysis_job
+
+    class FakeDatabase:
+        def __init__(self):
+            self.collection = FakeCollection()
+
+        def __getitem__(self, _collection_name):
+            return self.collection
+
+    fake_db = FakeDatabase()
+    monkeypatch.setattr(analysis_views, "db", fake_db)
+    analysis_views._invalidate_analysis_job_cache(analysis_job_id)
+
+    url = f"/api/analysis-jobs/{analysis_job_id}"
+    headers = {"x-auth-token": generate_auth_token}
+    first_response = test_client.get(url, headers=headers)
+    second_response = test_client.get(url, headers=headers)
+
+    assert first_response.status_code == 200
+    assert second_response.status_code == 200
+    assert second_response.json["_id"] == analysis_job_id
+    assert fake_db.collection.find_one_calls == 1
+
+
 def test_get_events_invalid_arguments(test_client, generate_auth_token):
     startDate = "foo"
     endDate = "bar"

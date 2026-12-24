@@ -24,9 +24,11 @@ import matplotlib
 import matplotlib.pyplot as plt
 import math
 import multiprocessing
+from threading import RLock
 from google.auth.transport import requests as google_auth_requests
 from google.cloud import pubsub_v1
 from google.oauth2 import id_token
+from cachetools import TTLCache
 from api.auth.auth import auth_required
 from api.common.constants import (
     ANALYSIS_JOB_CREATION_DAILY_LIMIT,
@@ -72,6 +74,14 @@ bp = Blueprint("analysis", __name__)
 PUBSUB_PUSH_SERVICE_ACCOUNT = (
     "python-api-pubsub-invoker@open-source-apps-001.iam.gserviceaccount.com"
 )
+ANALYSIS_JOB_CACHE_TTL_SECONDS = 60 * 60 * 24
+analysis_job_cache = TTLCache(maxsize=1000, ttl=ANALYSIS_JOB_CACHE_TTL_SECONDS)
+analysis_job_cache_lock = RLock()
+
+
+def _invalidate_analysis_job_cache(analysis_job_id):
+    with analysis_job_cache_lock:
+        analysis_job_cache.pop(str(analysis_job_id), None)
 
 
 def _verify_pubsub_push_request():
@@ -287,6 +297,7 @@ def get_stock_analysis(_):
 def delete_alert_by_id(_, analysis_id):
     try:
         res = db["analysis_jobs"].delete_one({"_id": ObjectId(analysis_id)})
+        _invalidate_analysis_job_cache(analysis_id)
         if res.deleted_count:
             return jsonify({"message": "Analysis job deleted"}), 200
 
@@ -407,7 +418,17 @@ def get_analysis_jobs(_):
 @auth_required
 def get_analysis_jobs_by_id(_, analysis_job_id):
     try:
-        analysis_job = db["analysis_jobs"].find_one({"_id": ObjectId(analysis_job_id)})
+        with analysis_job_cache_lock:
+            analysis_job = analysis_job_cache.get(analysis_job_id)
+
+        if analysis_job is None:
+            analysis_job = db["analysis_jobs"].find_one(
+                {"_id": ObjectId(analysis_job_id)}
+            )
+            if analysis_job is not None:
+                with analysis_job_cache_lock:
+                    analysis_job_cache[analysis_job_id] = analysis_job
+
         if analysis_job:
             return generate_response(analysis_job)
         else:
@@ -488,6 +509,7 @@ def handle_pubsub_subscription_push():
                     "complete": True,
                 },
             )
+            _invalidate_analysis_job_cache(job_id)
             logging.info(f"Update analysis job for stock {stock_symbol} complete!")
         except Exception as e:
             logging.error(f"Update analysis job failed -  {e}")
