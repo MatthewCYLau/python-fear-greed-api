@@ -24,7 +24,13 @@ import jwt
 import logging
 from datetime import datetime, timedelta, timezone
 import pytz
-from .models import PlotPortfolioRoiRequest, UpdateUserPortfolioRequest, User, Currency
+from .models import (
+    Currency,
+    PlotPortfolioRoiRequest,
+    RegisterUserRequest,
+    UpdateUserPortfolioRequest,
+    User,
+)
 
 bp = Blueprint("user", __name__)
 
@@ -52,21 +58,26 @@ def get_user_by_id(user_id):
 
 @bp.route("/users", methods=(["POST"]))
 def register_user():
-    data = request.get_json()
-    user = User.get_user_by_email(data["email"])
+    try:
+        register_request = RegisterUserRequest.model_validate_json(request.data)
+    except ValidationError as e:
+        logging.error(e)
+        return jsonify({"message": "Invalid payload"}), 400
+
+    user = User.get_user_by_email(register_request.email)
     if user:
         raise BadRequestException("Email already registered", status_code=400)
     new_user = User(
-        email=data["email"],
-        password=data["password"],
-        name=data["name"],
+        email=register_request.email,
+        password=register_request.password,
+        name=register_request.name,
         isEmailVerified=True,
     )
     try:
         if new_user.save_user_to_db():
             token = jwt.encode(
                 {
-                    "email": data["email"],
+                    "email": register_request.email,
                     "exp": datetime.utcnow() + timedelta(minutes=30),
                 },
                 os.environ.get("JWT_SECRET"),

@@ -1,5 +1,5 @@
 import uuid
-from pydantic import BaseModel, ValidationInfo, field_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 from werkzeug.security import generate_password_hash
 from bson.objectid import ObjectId
 from api.common.constants import DJI_TICKER, NASDAQ_TICKER, SNP_TICKER
@@ -77,6 +77,12 @@ class PlotPortfolioRoiRequest(BaseModel):
                 f"{info.field_name} is not a valid stock symbol, or not a supported benchmark."
             )
         return benchmark_stock_symbol
+
+
+class RegisterUserRequest(BaseModel):
+    email: str = Field(min_length=1)
+    password: str = Field(min_length=1)
+    name: str = Field(min_length=1)
 
 
 class User(CommonBaseModel):

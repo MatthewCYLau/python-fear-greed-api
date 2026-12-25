@@ -308,6 +308,52 @@ def test_get_user_by_id_authorized(test_client, generate_auth_token):
     assert get_user_response.status_code == 200
 
 
+@pytest.mark.parametrize(
+    "payload",
+    [
+        '{"email":"new@example.com","password":"secret"}',
+        '{"email":"new@example.com","password":"","name":"New User"}',
+        '{"email":12,"password":"secret","name":"New User"}',
+        "[]",
+    ],
+)
+def test_register_user_rejects_invalid_payload(test_client, payload):
+    response = test_client.post(
+        "/api/users",
+        data=payload,
+        content_type="application/json",
+    )
+
+    assert response.status_code == 400
+    assert response.json == {"message": "Invalid payload"}
+
+
+def test_register_user_validates_payload_before_creating_user(
+    test_client, monkeypatch
+):
+    monkeypatch.setattr(
+        "api.user.views.User.get_user_by_email",
+        lambda email: None,
+    )
+    monkeypatch.setattr(
+        "api.user.views.User.save_user_to_db",
+        lambda user: True,
+    )
+    monkeypatch.setenv("JWT_SECRET", "test-secret")
+
+    response = test_client.post(
+        "/api/users",
+        json={
+            "email": "new@example.com",
+            "password": "secret",
+            "name": "New User",
+        },
+    )
+
+    assert response.status_code == 200
+    assert "token" in response.json
+
+
 def test_get_records_authorized_valid_date(test_client, generate_auth_token):
     requested_date = get_tuesday_date_months_ago(6)
     response = test_client.get(
